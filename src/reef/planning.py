@@ -61,7 +61,11 @@ def load_config(path, profile=None, overrides=None, common_window=False):
     if common_window:
         if (overrides or {}).get("time"):
             raise ValueError("Choose the common window or explicit dates")
-        cfg["time"] = reviewed_window(source_names(cfg))
+        window = reviewed_window(source_names(cfg))
+        if "exclude_days" in cfg["time"]:
+            window["exclude_days"] = [d for d in cfg["time"]["exclude_days"]
+                                      if window["start"] <= d <= window["end"]]
+        cfg["time"] = window
     for section, values in (overrides or {}).items():
         cfg[section].update(values)
     validate_config(cfg)
@@ -78,12 +82,21 @@ def validate_config(cfg):
     names = source_names(cfg)
     if not names or len(set(names)) != len(names) or set(names) - SOURCES.keys():
         raise ValueError("Profile must contain unique registered sources")
+    for name, index in cfg.get("zarr_layout_index", {}).items():
+        urls = SOURCES.get(name, {}).get("zarr_urls", [])
+        if type(index) is not int or not 0 <= index < len(urls):
+            raise ValueError(f"Unknown Zarr layout for {name}")
     cadences = {SOURCES[n]["cadence"] for n in names}
     if ("monthly" in cadences or "static" in cadences) and len(cadences) > 1:
         raise ValueError("Monthly/static context must use separate stores")
     start, end = (date.fromisoformat(cfg["time"][k]) for k in ("start", "end"))
     if start > end:
         raise ValueError("start must be <= end")
+    exclude = [date.fromisoformat(d) for d in cfg["time"].get("exclude_days", [])]
+    if exclude and (not cadences <= {"daily", "hourly", "3hourly"} or
+                    len(exclude) != len(set(exclude)) or min(exclude) < start or max(exclude) > end
+                    or len(exclude) >= (end-start).days+1):
+        raise ValueError("Exclude only unique dates within a nonempty daily study")
     if "monthly" in cadences and (start.day != 1 or end.day != calendar.monthrange(end.year, end.month)[1]):
         raise ValueError("Monthly context requires whole calendar months")
     grid = cfg["grid"]
@@ -167,8 +180,14 @@ def iter_jobs(cfg):
     static = all(SOURCES[n]["cadence"] == "static" for n in source_names(cfg))
     current = start
     count = 0
+    excluded = {date.fromisoformat(d) for d in cfg["time"].get("exclude_days", [])}
     while current <= end:
+        if current in excluded:
+            current += timedelta(days=1)
+            continue
         last = min(end, date(current.year, current.month, calendar.monthrange(current.year, current.month)[1]))
+        if excluded:
+            last = min([last] + [d-timedelta(days=1) for d in excluded if current < d <= last])
         if static:
             last = end
         for row in range(0, nlat, tile):
@@ -218,6 +237,7 @@ def make_plan(cfg):
         raise ValueError("Concurrent maximum downloads exceed scratch budget")
     return {
         "fingerprint": fingerprint(cfg), "profile": cfg["profile"], "sources": names,
+        "excluded_utc_days": cfg["time"].get("exclude_days", []),
         "jobs": count, "fields": nvars, "largest_float32_tile_bytes": largest,
         "feature_names": [f.name for n in names for f in SOURCES[n]["features"]],
         "cadence": ("daily" if SOURCES[names[0]]["cadence"] in ("hourly", "3hourly") else SOURCES[names[0]]["cadence"]),

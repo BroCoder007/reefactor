@@ -1,0 +1,296 @@
+{
+  "study": "Temporal NOAA and CoralWatch pilot",
+  "verified": "2026-12-13",
+  "classification": "retrospective",
+  "southern_public_probes": [
+    {
+      "first": "1993-01-01",
+      "last": "1993-01-03",
+      "fingerprint": "55363373ae26621b8ea905a279598df73996c9fb446bf1392ff05753b9778ba4",
+      "complete_cells": 19,
+      "fields": 20,
+      "versions": {
+        "bgc": "202406",
+        "noaa": "v3.1",
+        "physics": "202311",
+        "waves": "202411"
+      },
+      "status": "READY"
+    },
+    {
+      "first": "2026-08-29",
+      "last": "2026-08-31",
+      "fingerprint": "9263c3404716129281da673b1d87941eee74eab3ce708f0b48410afb59c0acbf",
+      "complete_cells": 19,
+      "fields": 20,
+      "versions": {
+        "bgc": "202406",
+        "noaa": "v3.1",
+        "physics": "202311",
+        "waves": "202411"
+      },
+      "status": "READY"
+    }
+  ],
+  "common_probe_cells": 19,
+  "era5": "offline adapter and flux tests only; live access unavailable",
+  "cube_fingerprint": "ac7969eaaed6edde4264f568c351b99445191dfbdeb122b38d378deee75e0268",
+  "cube_manifest_sha256": "10d4655d006bce995aa76817a116d3bcb2d1438eedbf886d0976f41c5f708d5c",
+  "prepared_table_sha256": {
+    "chart": "3a851c59b7d76ee9cdcc3a3bb30032793dfe8622d92e27f169bd701af70a0c92"
+  },
+  "source_versions": {
+    "noaa": "v3.1"
+  },
+  "date_count": 1637,
+  "excluded_days": [
+    "2024-01-30",
+    "2024-07-04",
+    "2024-07-05",
+    "2024-07-06",
+    "2024-07-25"
+  ],
+  "settings": {
+    "severity": null,
+    "percent": null,
+    "archive": null,
+    "audit": false,
+    "mode": "temporal",
+    "rotations": [
+      0
+    ],
+    "balanced": false,
+    "models": [
+      "M0",
+      "M1",
+      "M2",
+      "M3",
+      "M4",
+      "spatial_dhw"
+    ],
+    "forcing": "persistence",
+    "explain": true,
+    "seeds": [
+      17,
+      42
+    ],
+    "weights": [
+      0.1
+    ],
+    "lookback": 14,
+    "lead": 7,
+    "patch": 2,
+    "epochs": 2,
+    "hidden": 4,
+    "pretrain": 0,
+    "lr": 0.001,
+    "exchange": 0.0001,
+    "buffer_km": 50.0,
+    "diffusivity": 500.0,
+    "dropout": 0.0
+  },
+  "cohort": {
+    "excluded": {
+      "insufficient_hard_corals": 2035,
+      "calendar": 2519,
+      "outside_grid": 1620,
+      "invalid_chart_or_id": 316,
+      "missing_environmental_day": 108,
+      "overlapping_history": 11,
+      "missing_date_or_location": 1
+    },
+    "train": {
+      "endpoints": {
+        "chart": 67
+      },
+      "endpoint_exposures": {
+        "chart": 19,
+        "percent": 0,
+        "severity": 0
+      },
+      "chart_cells": 2,
+      "blocks": 1,
+      "exposures": 19,
+      "years": {
+        "2021": 67
+      },
+      "domain_cells": 4
+    },
+    "validation": {
+      "endpoints": {
+        "chart": 287
+      },
+      "endpoint_exposures": {
+        "chart": 84,
+        "percent": 0,
+        "severity": 0
+      },
+      "chart_cells": 1,
+      "blocks": 1,
+      "exposures": 84,
+      "years": {
+        "2023": 82,
+        "2022": 39,
+        "2024": 166
+      },
+      "domain_cells": 4
+    },
+    "test": {
+      "endpoints": {
+        "chart": 62
+      },
+      "endpoint_exposures": {
+        "chart": 23,
+        "percent": 0,
+        "severity": 0
+      },
+      "chart_cells": 1,
+      "blocks": 1,
+      "exposures": 23,
+      "years": {
+        "2025": 62
+      },
+      "domain_cells": 4
+    }
+  },
+  "results": {
+    "M0": {
+      "reported": {
+        "n": 62,
+        "positives": 2,
+        "prevalence": 0.03225806451612903,
+        "brier": 0.03151790398033902,
+        "pr_auc": 0.5161290322580645,
+        "average_precision": 0.03225806451612903,
+        "precision": null,
+        "recall": 0.0
+      },
+      "raw_brier": 0.03151790398033902,
+      "block_brier": 0.03151790398033902,
+      "calibration": {
+        "method": "training_prevalence"
+      }
+    },
+    "M1": {
+      "reported": {
+        "n": 62,
+        "positives": 2,
+        "prevalence": 0.03225806451612903,
+        "brier": 0.06005828528763702,
+        "pr_auc": 0.5161290322580645,
+        "average_precision": 0.03225806451612903,
+        "precision": null,
+        "recall": 0.0
+      },
+      "raw_brier": 0.03151711924086712,
+      "block_brier": 0.06005828528763702,
+      "calibration": {
+        "method": "validation_platt",
+        "slope": -0.001709931832676725,
+        "intercept": -1.380482086877377
+      }
+    },
+    "M2": {
+      "reported": {
+        "n": 62,
+        "positives": 2,
+        "prevalence": 0.03225806451612903,
+        "brier": 0.05054144417457368,
+        "pr_auc": 0.27273038758839974,
+        "average_precision": 0.031947261663286,
+        "precision": null,
+        "recall": 0.0
+      },
+      "raw_brier": 0.03211429395532108,
+      "block_brier": 0.05054144417457368,
+      "calibration": {
+        "method": "validation_platt",
+        "slope": -0.08264525132598778,
+        "intercept": -2.4956854854396524
+      }
+    },
+    "M3": {
+      "reported": {
+        "n": 62,
+        "positives": 2,
+        "prevalence": 0.03225806451612903,
+        "brier": 0.0600689582192013,
+        "pr_auc": 0.5161290322580645,
+        "average_precision": 0.03225806451612903,
+        "precision": null,
+        "recall": 0.0
+      },
+      "raw_brier": 0.03225802083316834,
+      "block_brier": 0.0600689582192013,
+      "calibration": {
+        "method": "validation_platt",
+        "slope": 0.09887180462097488,
+        "intercept": -0.0071614857215348444
+      }
+    },
+    "M4": {
+      "reported": {
+        "n": 62,
+        "positives": 2,
+        "prevalence": 0.03225806451612903,
+        "brier": 0.06005223249229928,
+        "pr_auc": 0.32838589981447125,
+        "average_precision": 0.14540816326530612,
+        "precision": null,
+        "recall": 0.0
+      },
+      "raw_brier": 0.20406784586241397,
+      "block_brier": 0.06005223249229928,
+      "calibration": {
+        "method": "validation_platt",
+        "slope": 0.007736319920387454,
+        "intercept": -1.3718165428100295
+      }
+    },
+    "spatial_dhw": {
+      "reported": {
+        "n": 62,
+        "positives": 2,
+        "prevalence": 0.03225806451612903,
+        "brier": 0.06005805164310764,
+        "pr_auc": 0.5161290322580645,
+        "average_precision": 0.03225806451612903,
+        "precision": null,
+        "recall": 0.0
+      },
+      "raw_brier": 0.0315180278279168,
+      "block_brier": 0.06005805164310764,
+      "calibration": {
+        "method": "validation_platt",
+        "slope": -0.0018424661196390748,
+        "intercept": -1.3810447061626259
+      }
+    }
+  },
+  "sst": {
+    "17": {
+      "rmse_celsius": 1.635346767670278,
+      "mae_celsius": 1.3391907417691025,
+      "persistence_rmse_celsius": 0.4567235346915615,
+      "skill": -11.820735235073503,
+      "sst_exposures": 23
+    },
+    "42": {
+      "rmse_celsius": 2.043097658124632,
+      "mae_celsius": 1.5382815710251114,
+      "persistence_rmse_celsius": 0.4567235346915615,
+      "skill": -19.011123384460664,
+      "sst_exposures": 23
+    }
+  },
+  "flags_by_split": {
+    "test": 2,
+    "train": 1,
+    "validation": 58
+  },
+  "limitations": [
+    "One test cell, one block, one year and two positive flags",
+    "No inference about geographic transfer, waves or full heat budget",
+    "No valid cluster interval for a single year or block"
+  ]
+}

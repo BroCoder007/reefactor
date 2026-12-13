@@ -447,6 +447,68 @@ def test_sparse_biological_targets_do_not_create_negative_labels(tmp_path):
         ds.close()
 
 
+def test_forecast_errors_use_physical_units_and_matched_cells():
+    torch = pytest.importorskip("torch")
+    from src.reef.evaluation import ForecastErrors
+
+    target = torch.tensor([[[[0., 1.]], [[2., 0.]], [[0., 0.]]]])
+    batch = {"target": target, "last_sst": torch.tensor([[[28., 28.]]]),
+             "target_valid": torch.tensor([[[[True, True]], [[True, False]], [[False, False]]]])}
+    errors = ForecastErrors(3)
+    errors.update(torch.ones_like(target), batch, mean=28., std=2.)
+    result = errors.summary()
+    assert result["val_rmse_celsius"] == pytest.approx(np.sqrt(8/3))
+    assert result["val_persistence_rmse_celsius"] == pytest.approx(np.sqrt(20/3))
+    first, second, third = result["val_by_lead"]
+    assert first["count"] == 2 and first["rmse_celsius"] == pytest.approx(np.sqrt(2))
+    assert second["count"] == 1 and second["persistence_rmse_celsius"] == 4
+    assert third["count"] == 0 and third["rmse_celsius"] is None
+
+
+@pytest.mark.parametrize("with_labels", [False, True])
+def test_research_training_writes_reloadable_checkpoints(tmp_path, with_labels):
+    from datetime import date
+    import polars as pl
+    torch = pytest.importorskip("torch")
+    from train_research import main
+    from src.reef.learning import build_forecaster
+
+    cfg = configuration(tmp_path / "run")
+    cfg["grid"]["tile_cells"] = 4
+    cfg["time"]["end"] = "2018-01-10"
+    root = run_pipeline(cfg, fixture_fetch, lambda *a: None)
+    output = tmp_path / "experiment"
+    args = ["--root", str(root), "--output", str(output), "--epochs", "1",
+            "--features", "sea_surface_temperature", "--parameters", "1000",
+            "--lookback", "1", "--horizon", "2", "--patch", "4", "--physics-weight", "0"]
+    if with_labels:
+        with open_cube(root) as cube:
+            row, col = np.argwhere(cube.model_domain.values)[0]
+            lat, lon = float(cube.lat[row]), float(cube.lon[col])
+        labels = tmp_path / "surveys.parquet"
+        pl.DataFrame({"survey_date": [date(2018, 1, 3), date(2018, 1, 10)],
+                      "lat": [lat]*2, "lon": [lon]*2, "bleaching_percent": [25., 50.],
+                      "target_valid": [True]*2}).write_parquet(labels)
+        args.extend(["--labels", str(labels)])
+    threads = torch.get_num_threads()
+    deterministic = torch.get_deterministic_debug_mode()
+    try:
+        with torch.random.fork_rng(devices=[]):
+            main(args)
+            model = build_forecaster(1, 1000, horizon=2, bleaching_head=with_labels)
+            for name in ("latest.pt", "best.pt"):
+                checkpoint = torch.load(output / name, weights_only=True)
+                model.load_state_dict(checkpoint["model"])
+                assert checkpoint["epoch"] == 1
+    finally:
+        torch.set_num_threads(threads)
+        torch.set_deterministic_debug_mode(deterministic)
+    record, = json.loads((output / "history.json").read_text())
+    assert record["bleaching_training_observations"] == int(with_labels)
+    assert record["bleaching_validation_observations"] == int(with_labels)
+    assert np.isfinite(record["val_rmse_celsius"])
+
+
 def test_geographic_tile_pruning_keeps_one_complete_full_gbr_schema(tmp_path):
     cfg = configuration(tmp_path)
     cfg["grid"].update(lat_min=-24.0, lat_max=-10.0, lon_min=142.0, lon_max=154.0, tile_cells=16)

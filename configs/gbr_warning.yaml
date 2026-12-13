@@ -1,0 +1,24 @@
+# Retrospective warning study. A time coordinate audit is not full tile coverage.
+base_config: research.yaml
+profile: gbr_wave_long
+time:
+  start: '1993-01-01'
+  end: '2026-08-31'
+  exclude_days:
+    - '2024-01-30'
+    - '2024-07-04'
+    - '2024-07-05'
+    - '2024-07-06'
+    - '2024-07-25'
+    - '2026-04-25'
+grid:
+  lat_min: -24.5
+  lat_max: -10.0
+  lon_min: 142.0
+  lon_max: 154.25
+execution:
+  max_output_mb: 8192
+  require_pinned_versions: true
+zarr_layout_index:
+  bgc: 1
+  waves: 1

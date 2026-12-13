@@ -6,11 +6,12 @@ from pathlib import Path
 import torch
 from torch.utils.data import DataLoader
 
+from src.reef.evaluation import ForecastErrors
 from src.reef.learning import FeatureWindowDataset, build_forecaster
 from src.reef.physics import ForcedSurfaceBudget
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True)
     parser.add_argument("--output", required=True, help="New experiment directory; existing runs are protected")
@@ -24,7 +25,7 @@ def main():
     parser.add_argument("--parameters", type=int, default=1_000_000)
     parser.add_argument("--labels", help="Prepared sparse GBR label Parquet; enables joint bleaching regression")
     parser.add_argument("--bleaching-weight", type=float, default=1.0)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.epochs < 1 or min(args.physics_weight, args.bleaching_weight) < 0:
         parser.error("epochs must be positive; physics weight must be nonnegative")
     torch.manual_seed(args.seed)
@@ -40,8 +41,8 @@ def main():
                   patch_size=args.patch, seed=args.seed, labels_path=args.labels)
     train = FeatureWindowDataset(**common, split="train")
     val = FeatureWindowDataset(**common, split="val", statistics=train.statistics)
-    output = Path(args.output)
-    output.mkdir(parents=True, exist_ok=False)
+    output_directory = Path(args.output)
+    output_directory.mkdir(parents=True, exist_ok=False)
     model = build_forecaster(len(args.features), parameter_budget=args.parameters, horizon=args.horizon,
                 sst_channel=args.features.index("sea_surface_temperature")*2, bleaching_head=bool(args.labels))
     print(json.dumps(model.architecture))
@@ -85,25 +86,22 @@ def main():
             if not samples:
                 raise ValueError("No valid training samples")
             model.eval()
-            sse, count, bleaching_sse, bleaching_abs, bleaching_count = 0.0, 0, 0.0, 0.0, 0
+            errors_by_lead = ForecastErrors(args.horizon)
+            bleaching_sse, bleaching_abs, bleaching_count = 0.0, 0.0, 0
             with torch.no_grad():
                 for batch in DataLoader(val, batch_size=1, num_workers=0):
                     output = model(batch["x"], return_bleaching=True) if args.labels else None
                     prediction = output["sst"] if output else model(batch["x"])
-                    mask = batch["target_valid"]
-                    sse += float(((prediction[mask]-batch["target"][mask])*std).square().sum())
-                    count += int(mask.sum())
+                    errors_by_lead.update(prediction, batch, mean, std)
                     if args.labels and batch["bleaching_target"].numel():
                         locations = batch["bleaching_sites"][0]
                         errors = output["bleaching_percent"][0, locations[:, 0], locations[:, 1]]-batch["bleaching_target"][0]
                         bleaching_sse += float(errors.square().sum())
                         bleaching_abs += float(errors.abs().sum())
                         bleaching_count += errors.numel()
-            if not count:
-                raise ValueError("No valid validation targets")
             if args.labels and not labeled:
                 raise ValueError("No observed bleaching labels reached the training windows; biological training is unverified")
-            record = {"epoch": epoch+1, "train_loss": total/samples, "val_rmse_celsius": (sse/count)**0.5,
+            record = {"epoch": epoch+1, "train_loss": total/samples, **errors_by_lead.summary(),
                       "bleaching_training_observations": labeled}
             record.update(bleaching_validation_observations=bleaching_count,
                 bleaching_mae_percent=bleaching_abs/bleaching_count if bleaching_count else None,
@@ -114,11 +112,11 @@ def main():
                 "epoch": epoch+1, "torch_rng": torch.get_rng_state(), "evaluation_mode": "retrospective_persistent_forcing"}
             checkpoint["data_fingerprint"] = json.loads((Path(args.root)/"manifest.json").read_text(encoding="utf-8"))["fingerprint"]
             checkpoint["architecture"] = model.architecture
-            torch.save(checkpoint, output / "latest.pt")
+            torch.save(checkpoint, output_directory / "latest.pt")
             if record["val_rmse_celsius"] < best:
                 best = record["val_rmse_celsius"]
-                torch.save(checkpoint, output / "best.pt")
-            (output / "history.json").write_text(json.dumps(history, indent=2), encoding="utf-8")
+                torch.save(checkpoint, output_directory / "best.pt")
+            (output_directory / "history.json").write_text(json.dumps(history, indent=2), encoding="utf-8")
             print(json.dumps(record))
     finally:
         train.close()

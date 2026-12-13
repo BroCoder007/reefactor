@@ -3,6 +3,7 @@ schema_version: 1
 study:
   region: GBR
 profile: noaa_smoke
+zarr_layout_index: {}
 profiles:
   noaa_smoke: [noaa]
   transport: [noaa, physics, era5]

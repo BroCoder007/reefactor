@@ -144,7 +144,7 @@ class MultivariateSSTForecaster(nn.Module):
         self.hidden, self.horizon, self.sst_channel = hidden_channels, horizon, sst_channel
         self.bleaching = head() if bleaching_head else None
 
-    def forward(self, inputs, return_bleaching=False):
+    def forward(self, inputs, return_bleaching=False, return_state=False):
         batch, _, _, height, width = inputs.shape
         state = (inputs.new_zeros(batch, self.hidden, height, width),
                  inputs.new_zeros(batch, self.hidden, height, width))
@@ -157,6 +157,8 @@ class MultivariateSSTForecaster(nn.Module):
             current = self.output(state[0])
             predictions.append(current[:, 0])
         sst = torch.stack(predictions, dim=1)
+        if return_state:
+            return sst, state[0]
         if return_bleaching:
             if self.bleaching is None:
                 raise ValueError("This model was built without a bleaching head")

@@ -2,7 +2,7 @@
 import numpy as np
 import xarray as xr
 
-from .catalog import ERA5_SHORT, SOURCES
+from .catalog import ERA5_SHORT, SOURCES, is_mean_rate
 
 
 def normalize_coordinates(ds):
@@ -125,9 +125,13 @@ def harmonize(ds, source_name, job):
             field = field.resample(time="1D").mean(skipna=False, keep_attrs=True)
         elif source["cadence"] == "hourly":
             # ECMWF mean fluxes end at validity time. Shift only those fields.
-            if feature.native.startswith("mean_") and feature.name != "mean_sea_level_pressure":
+            if is_mean_rate(feature):
                 field = field.assign_coords(time=field.time - np.timedelta64(1, "h"))
             field = field.sel(time=slice(job.start, job.end))
+            expected_hours = np.arange(np.datetime64(job.start), np.datetime64(job.end)+1,
+                                       dtype="datetime64[h]")
+            if not np.isin(field.time.values, expected_hours).all():
+                raise ValueError(f"{native}: shifted hourly UTC slots")
             counts = field.resample(time="1D").count()
             field = field.resample(time="1D").mean(skipna=False).where(counts == 24)
         elif source["cadence"] == "daily":

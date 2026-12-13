@@ -11,7 +11,7 @@ from pathlib import Path
 import requests
 import xarray as xr
 
-from .catalog import SOURCES
+from .catalog import SOURCES, is_mean_rate
 from .harmonize import harmonize
 
 NETCDF_LOCK = threading.Lock()  # netCDF C libraries are not generally thread safe.
@@ -128,19 +128,25 @@ def fetch_source(name, job, cfg, scratch, cache=None):
                                key=os.environ["CDSAPI_KEY"], timeout=exe["timeout_seconds"],
                                retry_max=exe["max_attempts"], quiet=True)
         for (year, month), days in groups.items():
-            request = {"product_type": ["reanalysis"], "variable": [f.native for f in source["features"]],
+            request = {"product_type": ["reanalysis"],
                 "year": [str(year)], "month": [f"{month:02}"], "day": [f"{d:02}" for d in days],
                 "time": [f"{h:02}:00" for h in range(24)], "area": [north, west, south, east],
                 "data_format": "netcdf", "download_format": "unarchived"}
-            path = Path(scratch) / f"era5_{year}_{month}.nc"
-            # The CDS SDK queues jobs synchronously; its service wait can exceed HTTP timeout.
-            result = client.retrieve(source["dataset_id"], request)
-            provenance["attempts"] = None  # Provider SDK manages these retries.
-            provenance.setdefault("downloads", []).append(download(result.location, path, exe))
-            try:
-                pieces.append(_read_netcdf(path, exe["max_tile_mb"]*1024**2))
-            finally:
-                path.unlink(missing_ok=True)
+            # Keep instantaneous variables separate from preceding-hour means.
+            # Mixing GRIB step types can produce multiple NetCDF files.
+            parts = []
+            for mean in (False, True):
+                variables = [f.native for f in source["features"] if is_mean_rate(f) == mean]
+                path = Path(scratch) / f"era5_{year}_{month}_{int(mean)}.nc"
+                result = client.retrieve(source["dataset_id"], dict(request, variable=variables))
+                provenance["attempts"] = None
+                try:
+                    item = download(result.location, path, exe)
+                    provenance.setdefault("downloads", []).append(dict(item, variables=variables))
+                    parts.append(_read_netcdf(path, exe["max_tile_mb"]*1024**2))
+                finally:
+                    path.unlink(missing_ok=True)
+            pieces.append(xr.merge(parts, join="exact", compat="no_conflicts"))
         native = xr.concat(pieces, dim="valid_time" if "valid_time" in pieces[0].dims else "time")
         output = harmonize(native, name, job)
         provenance["download_bytes"] = sum(p["download_bytes"] for p in provenance["downloads"])

@@ -78,6 +78,10 @@ def design_chart_study(path, cfg, lookback=14, lead=7, buffer_km=50):
     within = usable.filter(pl.col("local_survey_date").is_between(earliest, end) &
         (pl.col("lat") >= grid["lat_min"]) & (pl.col("lat") < grid["lat_max"]) &
         (pl.col("lon") >= grid["lon_min"]) & (pl.col("lon") < grid["lon_max"]))
+    for excluded in cfg["time"].get("exclude_days", []):
+        missing = date.fromisoformat(excluded)
+        within = within.filter(~pl.col("local_survey_date").is_between(
+            missing, missing+timedelta(days=lookback+lead+1)))
     within = within.with_columns(*[
         (grid[f"{axis}_min"] + (((pl.col(axis)-grid[f"{axis}_min"])/r).floor()+0.5)*r).alias("cell_"+axis)
         for axis in ("lat", "lon")])

@@ -3,6 +3,7 @@
 torch==2.7.1+cpu
 numpy==2.2.6
 scipy==1.15.3
+scikit-learn==1.7.2
 xarray==2025.6.1
 dask==2025.5.1
 zarr==2.18.7

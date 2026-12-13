@@ -1,5 +1,10 @@
 # Can wave exposure and a mixed-layer heat constraint improve GBR bleaching warnings?
 
+**13 December 2026 update.** The [warning study](WARNING_STUDY.md) implements
+the survey ledger, blocked training, baselines, physics comparisons and validation
+proposed below. Both southern endpoint probes passed using alternate storage
+layouts. The November inventory below records the earlier state.
+
 **Study status, 2 November 2026.** Reefactor can build a common environmental cube and link real GBR observations to its past. It has yet to demonstrate improved biological predictions on independent events. The feasibility result with the greatest bearing on that test is spatial replication. At 0.25°, 5,111 central GBR colony rows share just **three environmental cells and ten cell-date histories**. A random split of those rows could reward a model for recognizing the same exposure twice.
 
 ## Environmental and biological windows

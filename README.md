@@ -7,7 +7,8 @@ The original GBR experiment remains in `config.yaml` and `run_all.py`. It uses
 SST, DHW and geostrophic currents over 2017–2018. The expanded research pipeline
 is separate so its grids, stores and checkpoints cannot be mixed accidentally.
 
-Start with the [GBR study protocol and current state](docs/GBR_STUDY.md), the
+Start with the [seven-day warning experiments and pilot results](docs/WARNING_STUDY.md), the
+[GBR study protocol](docs/GBR_STUDY.md), the
 [architecture guide](docs/ARCHITECTURE.md) and the [research records index](docs/README.md).
 
 ```powershell
@@ -24,6 +25,8 @@ python run_research.py labels
 python run_research.py colonies
 python run_research.py coralwatch
 python run_research.py survey-design --config configs/gbr_study.yaml
+python run_research.py plan --config configs/chart_pilot.yaml
+python run_study.py --help
 python -m pytest tests -q
 ```
 

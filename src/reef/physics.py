@@ -65,6 +65,10 @@ class ForcedSurfaceBudget(nn.Module):
         self.rho, self.cp, self.dt = rho, cp, dt
 
     def forward(self, prediction, forcing, latitude, longitude, kind="heat", scale=1e-5):
+        residual, valid = self.residual(prediction, forcing, latitude, longitude, kind)
+        return masked_mse(residual, valid, scale)
+
+    def residual(self, prediction, forcing, latitude, longitude, kind="heat", wave_exchange=0.0):
         """prediction: B,T,H,W in Celsius or practical salinity, including t0.
 
         Forcing arrays have B,T-1,H,W. Use issuance-available forcing for forecasts.
@@ -73,17 +77,25 @@ class ForcedSurfaceBudget(nn.Module):
         if prediction.ndim != 4 or prediction.shape[1] < 2:
             raise ValueError("Expected B,T,H,W including at least one transition")
         prev, current = prediction[:, :-1], prediction[:, 1:]
-        needed = ["water_u", "water_v", "mixed_layer_depth"]
-        needed += ["net_heat_flux"] if kind == "heat" else ["freshwater_flux"]
-        if kind not in ("heat", "salt"):
-            raise ValueError("kind must be heat or salt")
+        needed = ["water_u", "water_v"]
+        if kind not in ("heat", "salt", "transport"):
+            raise ValueError("kind must be heat, salt or transport")
+        if kind != "transport":
+            needed += ["mixed_layer_depth", "net_heat_flux" if kind == "heat" else "freshwater_flux"]
+        if wave_exchange:
+            if kind != "heat" or wave_exchange < 0:
+                raise ValueError("Wave exchange requires a heat budget and nonnegative efficiency")
+            needed += ["significant_wave_height", "wave_energy_period", "ocean_temperature"]
         for name in needed:
             if name not in forcing or forcing[name].shape != prev.shape:
                 raise ValueError(f"{name} must have shape {tuple(prev.shape)}")
         valid = torch.isfinite(prev) & torch.isfinite(current)
         for name in needed:
             valid = valid & torch.isfinite(forcing[name])
-        valid = valid & (forcing["mixed_layer_depth"] > 0)
+        if kind != "transport":
+            valid = valid & (forcing["mixed_layer_depth"] > 0)
+        if wave_exchange:
+            valid &= (forcing["significant_wave_height"] >= 0) & (forcing["wave_energy_period"] > 0)
         if "valid" in forcing:
             valid = valid & forcing["valid"].bool()
         # Replace only masked values before arithmetic; retain masks in loss.
@@ -91,10 +103,17 @@ class ForcedSurfaceBudget(nn.Module):
         safe = {name: torch.nan_to_num(forcing[name]) for name in needed}
         k = self.log_k.exp().clamp(10, 5000)
         adv, diffusion = transport_terms(p, safe["water_u"], safe["water_v"], latitude, longitude, k)
-        h = safe["mixed_layer_depth"][..., 1:-1, 1:-1].clamp_min(0.01)
         residual = (c-p)[..., 1:-1, 1:-1]/self.dt + adv - diffusion
+        if kind == "transport":
+            return residual, stencil_mask(valid)
+        h = safe["mixed_layer_depth"][..., 1:-1, 1:-1].clamp_min(0.01)
         if kind == "heat":
             residual = residual - safe["net_heat_flux"][..., 1:-1, 1:-1]/(self.rho*self.cp*h)
+            if wave_exchange:
+                # Experimental surface relaxation, not horizontal diffusivity.
+                speed = safe["significant_wave_height"] / safe["wave_energy_period"].clamp_min(1e-6)
+                exchange = wave_exchange * speed * (safe["ocean_temperature"] - p)
+                residual = residual - exchange[..., 1:-1, 1:-1]/h
         else:
             residual = residual + p[..., 1:-1, 1:-1]*safe["freshwater_flux"][..., 1:-1, 1:-1]/(self.rho*h)
-        return masked_mse(residual, stencil_mask(valid), scale)
+        return residual, stencil_mask(valid)

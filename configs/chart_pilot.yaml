@@ -1,0 +1,16 @@
+# Temporal integration pilot selected on survey availability alone.
+base_config: research.yaml
+profile: noaa_smoke
+time:
+  start: '2021-01-01'
+  end: '2025-06-30'
+  # Missing from the PacIOOS mirror time axis. No temporal interpolation.
+  exclude_days: ['2024-01-30', '2024-07-04', '2024-07-05', '2024-07-06', '2024-07-25']
+grid:
+  lat_min: -23.75
+  lat_max: -23.25
+  lon_min: 151.5
+  lon_max: 152.0
+execution:
+  max_output_mb: 64
+  max_jobs: 60

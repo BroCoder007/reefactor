@@ -1,0 +1,13 @@
+base_config: research.yaml
+profile: gbr_wave_public
+time:
+  start: '1993-01-01'
+  end: '1993-01-03'
+grid:
+  lat_min: -24.5
+  lat_max: -23.25
+  lon_min: 151.75
+  lon_max: 152.75
+zarr_layout_index:
+  bgc: 1
+  waves: 1

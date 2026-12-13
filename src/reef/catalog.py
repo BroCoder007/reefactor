@@ -92,7 +92,9 @@ SOURCES["waves"] = {
     "start": "1980-01-01", "catalog_end": "2026-08-31",
     "documentation": "https://data.marine.copernicus.eu/product/GLOBAL_MULTIYEAR_WAV_001_032/services",
     "zarr_urls": ["https://s3.waw3-1.cloudferro.com/mdl-arco-geo-032/arco/GLOBAL_MULTIYEAR_WAV_001_032/"
-                  "cmems_mod_glo_wav_my_0.2deg_PT3H-i_202411/geoChunked.zarr"],
+                  "cmems_mod_glo_wav_my_0.2deg_PT3H-i_202411/geoChunked.zarr",
+                  "https://s3.waw3-1.cloudferro.com/mdl-arco-time-032/arco/GLOBAL_MULTIYEAR_WAV_001_032/"
+                  "cmems_mod_glo_wav_my_0.2deg_PT3H-i_202411/timeChunked.zarr"],
     "features": [Feature("significant_wave_height", "VHM0", "m", minimum=0),
                  Feature("wave_zero_crossing_period", "VTM02", "s", minimum=0),
                  Feature("wave_energy_period", "VTM10", "s", minimum=0),
@@ -145,6 +147,12 @@ SOURCES["ereefs_bgc"] = {
                   "diagnostic" if item["native"].startswith(("R_", "month_")) else "input")
                  for item in EREEFS_FIELDS],
 }
+
+
+def is_mean_rate(feature):
+    """An ERA5 flux covers the preceding hour. Sea-level pressure is instantaneous."""
+    return feature.native.startswith("mean_") and feature.name != "mean_sea_level_pressure"
+
 
 # CDS NetCDF output short names, verified against the ECMWF parameter database.
 ERA5_SHORT = dict(zip([f.native for f in SOURCES["era5"]["features"]],

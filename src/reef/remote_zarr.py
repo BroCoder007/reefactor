@@ -103,9 +103,11 @@ def fetch_public_zarr(source, name, job, cfg, cache=None):
     version = cfg.get("versions", {}).get(name) or source["zarr_version"]
     if version != source["zarr_version"]:
         raise ValueError("Public Zarr URL version differs from requested version; refresh catalog")
-    # Small reef tiles favor time-series chunks. The alternate spatial layout is
-    # explicitly available for later cost-based selection, rather than silently used.
-    store = HTTPZarrStore(source["zarr_urls"][0], cfg["execution"], cache=cache)
+    # Explicit selection keeps the storage layout in the run fingerprint.
+    index = cfg.get("zarr_layout_index", {}).get(name, 0)
+    if type(index) is not int or not 0 <= index < len(source["zarr_urls"]):
+        raise ValueError(f"Unknown Zarr layout for {name}")
+    store = HTTPZarrStore(source["zarr_urls"][index], cfg["execution"], cache=cache)
     try:
         # Backend-lazy indexing first: creating a Dask graph for the global 4-D
         # ocean can itself consume gigabytes, even if we later select one tile.
